@@ -1,0 +1,19 @@
+{
+  "name": "cross-store-inspection-overview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "跨门店抽检总览：整单导入/分门店合并、总合格率与各店逐件实物清单；双核千万级判定汇总与切店 P95 性能验收",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server/server.js",
+    "accept": "node scripts/acceptance.mjs",
+    "perf": "node scripts/perf-switch.mjs",
+    "bench": "node scripts/bench-10m.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test": "node scripts/verify.mjs"
+  },
+  "license": "UNLICENSED"
+}

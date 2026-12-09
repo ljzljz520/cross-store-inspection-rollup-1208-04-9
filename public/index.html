@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>跨门店抽检总览</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">检</div>
+      <div class="brand-text">
+        <h1>跨门店抽检总览</h1>
+        <p>一次导入全部判定，或按门店拆开再合并 · 总合格率与各店逐件实物清单</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="conn" id="connState" title="服务连接状态"><i class="dot"></i><span id="connText">连接中…</span></span>
+      <button id="btnReset" class="btn btn-ghost" type="button">清空数据</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel import-panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="bulk" type="button" role="tab">整单导入</button>
+        <button class="tab" data-tab="split" type="button" role="tab">分门店导入</button>
+        <button class="tab" data-tab="demo" type="button" role="tab">示例验收</button>
+      </div>
+
+      <section class="tab-pane active" data-pane="bulk">
+        <p class="hint">导入包含<b>全部门店</b>逐件判定的一个文件，每行一件，支持 JSON / JSONL / CSV（中英文表头均可）。</p>
+        <label class="dropzone" id="bulkDrop" for="bulkFile">
+          <input type="file" id="bulkFile" accept=".json,.jsonl,.ndjson,.csv" hidden>
+          <div class="dz-icon" aria-hidden="true">⇪</div>
+          <div class="dz-title">点击选择，或把文件拖拽到此处</div>
+          <div class="dz-sub">all-judgments.jsonl · .csv · .json</div>
+        </label>
+        <div class="import-status" id="bulkStatus" role="status"></div>
+      </section>
+
+      <section class="tab-pane" data-pane="split" hidden>
+        <p class="hint">每个门店一个文件（建议文件名即门店编号，如 <code>S1.jsonl</code>），可一次多选；上传暂存后点击合并。</p>
+        <label class="dropzone" id="splitDrop" for="splitFiles">
+          <input type="file" id="splitFiles" accept=".json,.jsonl,.ndjson,.csv" multiple hidden>
+          <div class="dz-icon" aria-hidden="true">⇪</div>
+          <div class="dz-title">选择各门店判定文件（可多选）</div>
+          <div class="dz-sub">S1.jsonl · S2.jsonl · S3.jsonl · S4.jsonl</div>
+        </label>
+        <ul class="batch-list" id="batchList" aria-label="已暂存的门店文件"></ul>
+        <button id="btnMerge" class="btn btn-primary block" type="button" disabled>合并并生成总览</button>
+        <div class="import-status" id="splitStatus" role="status"></div>
+      </section>
+
+      <section class="tab-pane" data-pane="demo" hidden>
+        <p class="hint">内置按件计数示例订单：三家门店分别提供 <b class="num">1</b>、<b class="num">17</b>、<b class="num">982</b> 件（合计 1000 件），另含一家 0 件新门店，卡片显示“尚无结论”。</p>
+        <button id="btnDemo" class="btn btn-primary block" type="button">载入示例订单</button>
+        <div class="demo-meta" id="demoMeta">数据由固定种子确定性生成，可反复验收。</div>
+      </section>
+
+      <section class="verify-note">
+        <h3>验收与性能自检</h3>
+        <p>在项目根目录执行：</p>
+        <code class="cmd">npm test</code>
+        <ul>
+          <li>两种导入方式的总数 / 分店件数 / 合格率与原始逐件清单一致</li>
+          <li>1 + 17 + 982 = 1000 件，0 件门店显示“尚无结论”</li>
+          <li>双核汇总 1000 万次判定 &lt; 2 秒</li>
+          <li>随机切换门店查询结果 P95 &lt; 70 毫秒</li>
+        </ul>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div class="kpi-row" id="kpiRow" aria-live="polite">
+        <div class="kpi-card"><div class="kpi-label">总判定件数</div><div class="kpi-value" id="kpiPieces">0</div><div class="kpi-foot">件（逐件计数）</div></div>
+        <div class="kpi-card kpi-pass"><div class="kpi-label">合格</div><div class="kpi-value" id="kpiPass">0</div><div class="kpi-foot" id="kpiPassRate">合格率 —</div></div>
+        <div class="kpi-card kpi-fail"><div class="kpi-label">不合格</div><div class="kpi-value" id="kpiFail">0</div><div class="kpi-foot" id="kpiFailRate">不良率 —</div></div>
+        <div class="kpi-card kpi-rate"><div class="kpi-label">总合格率</div><div class="kpi-value" id="kpiRate">—</div><div class="rate-bar"><i id="kpiRateBar" style="width:0%"></i></div></div>
+      </div>
+
+      <section class="panel stores-panel">
+        <div class="panel-head">
+          <h2>各门店总览</h2>
+          <span class="badge" id="sourceBadge">未导入</span>
+        </div>
+        <div class="store-grid" id="storeGrid">
+          <div class="empty-state wide">尚未导入数据。请从左侧选择一种导入方式，或载入示例订单。</div>
+        </div>
+      </section>
+
+      <section class="panel detail-panel">
+        <div class="panel-head detail-head">
+          <div>
+            <h2 id="detailTitle">门店候选实物清单</h2>
+            <p class="sub" id="detailSub">点击上方门店卡片，独立查询该店逐件实物与判定</p>
+          </div>
+        </div>
+        <div class="toolbar" id="detailToolbar" hidden>
+          <input id="itemSearch" type="search" placeholder="搜索件号 / 订单号 / 实物名称 / 检验员" autocomplete="off">
+          <select id="verdictFilter" aria-label="按判定筛选">
+            <option value="all">全部判定</option>
+            <option value="pass">仅合格</option>
+            <option value="fail">仅不合格</option>
+          </select>
+        </div>
+        <div class="detail-body" id="detailBody">
+          <div class="empty-state">尚未选择门店</div>
+        </div>
+        <div class="pager" id="pager" hidden>
+          <button class="btn btn-small" id="pagePrev" type="button">上一页</button>
+          <span id="pageInfo" class="page-info"></span>
+          <button class="btn btn-small" id="pageNext" type="button">下一页</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
